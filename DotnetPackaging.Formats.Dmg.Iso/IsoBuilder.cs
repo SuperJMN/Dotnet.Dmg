@@ -1,4 +1,5 @@
 using System.Text;
+using CSharpFunctionalExtensions;
 using Zafiro.DivineBytes;
 
 namespace DotnetPackaging.Formats.Dmg.Iso
@@ -64,10 +65,7 @@ namespace DotnetPackaging.Formats.Dmg.Iso
                 node.SectorLocation = currentSector;
                 if (node is IsoFile file)
                 {
-                    using (var s = file.ContentSource().ToStreamSeekable())
-                    {
-                        file.DataLength = (int)s.Length;
-                    }
+                    file.DataLength = (int)LengthOf(file.ContentSource());
                     int fileSectors = (file.DataLength + IsoConstants.SectorSize - 1) / IsoConstants.SectorSize;
                     currentSector += fileSectors;
                 }
@@ -351,6 +349,24 @@ namespace DotnetPackaging.Formats.Dmg.Iso
         }
 
         // ... (Include FlattenDirectories, FlattenFiles, CalculateDirectorySize, GetIsoName, GenerateSUSP, WriteZeros from previous snippet)
+
+        // The length a source states, or else the bytes of one read of it, counted as they stream by.
+        private static long LengthOf(IByteSource source)
+        {
+            return source.Length.GetValueOrDefault(() =>
+            {
+                using var stream = source.ToStream();
+                var buffer = new byte[81920];
+                long length = 0;
+                int read;
+                while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    length += read;
+                }
+
+                return length;
+            });
+        }
 
         private List<IsoDirectory> FlattenDirectories(IsoDirectory root)
         {
