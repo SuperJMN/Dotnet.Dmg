@@ -120,5 +120,37 @@ namespace DotnetPackaging.Formats.Dmg.Tests
             string dataStr = Encoding.ASCII.GetString(data);
             Assert.Contains("Hello World", dataStr);
         }
+
+        [Fact]
+        public void Source_without_a_known_length_builds_the_same_image_as_one_with_it()
+        {
+            var first = Enumerable.Range(0, 5000).Select(i => (byte)(i % 251)).ToArray();
+            var second = Encoding.ASCII.GetBytes("second file");
+
+            var withLength = Build(() => ByteSource.FromBytes(first), () => ByteSource.FromBytes(second));
+            var withoutLength = Build(
+                () => ByteSource.FromStreamFactory(() => new MemoryStream(first)),
+                () => ByteSource.FromStreamFactory(() => new MemoryStream(second)));
+
+            Assert.Equal(withLength, withoutLength);
+        }
+
+        private static byte[] Build(Func<IByteSource> first, Func<IByteSource> second)
+        {
+            var time = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            var builder = new IsoBuilder("LENGTH_TEST");
+            builder.Root.CreationTime = time;
+            builder.Root.AddChild(new IsoFile("first.bin") { ContentSource = first, CreationTime = time });
+            builder.Root.AddChild(new IsoFile("second.txt") { ContentSource = second, CreationTime = time });
+
+            using var output = new MemoryStream();
+            builder.Build(output);
+            var image = output.ToArray();
+
+            // The volume's modification date is the time of the build: leave it out of the comparison.
+            const int volumeModificationDate = 16 * 2048 + 830;
+            Array.Clear(image, volumeModificationDate, 17);
+            return image;
+        }
     }
 }

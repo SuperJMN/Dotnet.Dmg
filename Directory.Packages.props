@@ -12,6 +12,6 @@
 
     <!-- Production packages -->
     <PackageVersion Include="SharpCompress" Version="0.37.2" />
-    <PackageVersion Include="Zafiro.DivineBytes" Version="44.0.0" />
+    <PackageVersion Include="Zafiro.DivineBytes" Version="48.0.1" />
   </ItemGroup>
 </Project>
